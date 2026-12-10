@@ -1,0 +1,76 @@
+A Cache stores previously computed or retrieved data
+so that future requests can access it faster.
+
+A HashMap is a natural building block for an in-Memory Cache because it provides key-based lookup.
+
+2.1: The problem: repeated database queries
+     
+imagine my app receives 1000 requests for the same user Profile.
+without caching: 
+req 1 -> DB -> User record
+req 2 -> DB -> User record
+req 3 -> DB -> User record
+req 1000 -> DB -> User Record.
+
+Even if each query is efficient, repeated DB  access consumers resources.
+
+with caching: req -> check cache  -> found - yes -> return if no -> query DB -Store in Cache --> result.
+
+this is called a CACHE-ASIDE OR LAZY-LOADING pattern.
+_________________________________
+2.2:: implement a basic cache in Js.
+A native Map(), is appropriate. we are studying cache behaviour not trying to replace the language optimized HashMap implementation.
+
+class Cache{ constructor () { this.store = new Map()}}
+full in phase2-cache.js  file
+
+_________________________________
+2.3:  TIME_TO_LIVE (TTL)
+
+suppose a user profile changes in the DB.
+my cache still contains the previous profile.
+this is called CONSISTENCY problem.
+
+an entry expiry time after configured duration 
+
+key: "user:101",
+value: {name: "Ali"},
+created: 10.00.00,
+TTL: 60 seconds,
+Expires: 10:01:00
+
+after expiry time, the cache should treat the entry as unavaiable.
+
+implementation in file phase2-cache.Js
+
+class TTLCache (){
+    constructor{
+        this.store = new Map();
+    }
+    // methods
+}
+
+** important :: this is Lazy Expiration.-->> an expired item is removed from stoarge when somebody accesses it.
+if nobody accessed an expired item. iit would be remian in memory.
+
+A production cache may also perform periodic active expiration. enforce memory limits, use eviction policies.
+
+_________________________________
+
+2.4::  Expiration versus Eviction.
+Expiration : An entry becomes invalid because its TTL elapsed.
+Eviction   : An entry is removed to free resources, usually under memory pressure.
+
+TTL: remove a session after 30 minutes.
+LRU: eviction: remove a least-recently-used item when memory is full.
+
+LEAST-RECENTLY-USED = LRU 
+
+A basic LRU cache commonly combines.
+1: A HashMap for O(1)-average key lookup.
+2: A doubly linked list for O(1) movement and removal of entries.
+
+LRU cache architecture.
+HashMap   key -> node refrence (most recently used) (least recently used)
+
+conceptual doubly linked list, ordered from 
