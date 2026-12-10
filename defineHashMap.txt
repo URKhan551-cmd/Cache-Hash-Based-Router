@@ -1,0 +1,139 @@
+we Study HASHMAP internals before in another repo .
+here we will study why Real SYSTEM use hash-based data structurtes,where to use them and 
+what changes when system grows large or ditributed.
+
+A HashMap is not a data structurte for storing- key-value pairs.
+its a building block use to solve lookup,caching, indexing, routing, deduplication coordination problems.
+
+we will connect each concepts in JAVASCRiPT and GO, databases particularly our redis implementation.
+
+ROADMAP::
+1: HashMap vs Database indexes.
+   why databases use hash indexes and why a database index is more thean an in memory hashMap.
+
+2: Caching and Cache invalidation:
+  how key-value lookups accelerate applications, and why expiration and consistency mettaer.
+
+3: Redis dictionaries and incremental rehashing:
+  how redis uses hash  tables and avoids performing all resizing work in one  disruptive operation.
+
+4: Hash-Based Routing and sharding:
+   how system distribute keys across servers and what happens when server are added or removed.
+
+5: Consistent Hashing:
+   why ordinary modulo based routing become exepensive when cluster changes.
+
+6: deduplication and content-addressable storage:
+   how hashes help system identify repeated data and locate content.
+
+7: Production Engineering project.
+where we will build small Cache and Hash -based routing in JAVASCRiPT and GO
+
+
+
+
+** HashMap and Database indexes::
+_________________________________
+
+A database index is not necessarily a hashMap.
+both structurte help locate data efficiently, solve different problems and have different storage constrains.
+
+Assumptions:
+suppose i do have an app has a users table.
+where one millions users are there with its ids, name , email.
+
+SELECT *
+FROM users
+WHERE email = 'sara@example.com';
+
+without a suitable index, the database may need to examine rows one by one.
+without an index--sequential scan
+Row 1 (Not a match)
+Row 2 (Match)
+
+its a worst case scenario. database check each row where the email hit finds of an entire table.
+
+with an index---locate index first, retrive second:::
+index = row location.
+sara@example.com -> row refrence. 
+retrive matching now.
+
+index provides lookup helps not to check each and every row in a table.
+
+
+____________
+How  does a HashMap represent an index??
+
+email ------------ row refrence
+ali@example.com      row 101 
+sara@example.com     row 102
+rehman@example.com   row 103
+
+email -->> hash(email) -->> bucket index --> finding matching key --> retrieve associated row erfrence.
+
+IMPORTANT ** the index does not necessarily contain entire user record.
+it can contain a refrence to the actual record.
+this is an example of INDIRECTION. one structure tells you where the another strycture holds data.
+_________________________________
+
+Q: why donnot databases use HashMap for every index??
+
+different queries require different lookup capabilities.
+SELECT *
+FROM users
+WHERE age BETWEEN 20 AND 30;
+
+here we cannot just use  WHERE email = "sara@xample.com" 
+no ordere operation preserve
+
+
+A Binary-Tree index is designed to support ordered operation.
+-> Equality searches
+-> Range searches
+-> Sorting
+-> Minimum and Maximum values.
+-> Prefix-like range navigation in suitable index designs.
+
+HASH index is suitable ::
+Equality based searches or lookup
+
+
+B-Tree index ::
+maintains ordered keys, supporting efficient range navigation.
+30 &#124; 60
+10 &#124; 20
+40 &#124; 50
+70 &#124; 80
+
+conceptual ordered tree, simplified for illustration.
+
+Hash indexes are useful for equality conditions. and B-Tree are more
+versatile for order and range queries. Actual DB index choices depends oon the DB engine, storage model, query planner, workload.
+
+_________________________________
+**
+Database indexing also involves disk I/O.
+
+where the problem get interested.
+A DB must consider.
+
+- Disk or SSD reads.
+- Buffer pools and page caching.
+- Data-page organization.
+- Index-page organization
+- Crash Recovery and durability.
+- Concurrent transactions.
+- Updates and deletes.
+- Write amplification.
+
+A DB index is therefore not merely a lookup Algorithm. 
+it is a persistant data structure integrated with a storage engine and transaction system.
+
+lets connect this to our repo of fileSystem in  Node.js where.
+our metadata and file contents are seperate storage concerns.
+A metadata lookup can tell us where a docs is stored.
+but locating it efficiently is only one part of safely storing, updating, deleting, and recovering it.
+
+
+
+
