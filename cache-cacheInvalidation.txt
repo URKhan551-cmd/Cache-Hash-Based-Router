@@ -73,4 +73,34 @@ A basic LRU cache commonly combines.
 LRU cache architecture.
 HashMap   key -> node refrence (most recently used) (least recently used)
 
-conceptual doubly linked list, ordered from 
+conceptual doubly linked list, ordered from most to least recently used.
+the map finds a node, Linked list updates its position and identifies the eviction candidate.
+
+1: HashMap alone can locate an item quickly, but does not efficiently tell us which item was used least recent.
+2: A linked list alone can move and remove known nodes quickly, but finding a node by key require scan.
+
+together, they provide average O(1) lookup, promotion, eviction.
+
+_________________________________
+2.5:  Cache Invalidation: dificult part.
+
+1: app reads user:101 from DB.
+2: app stores the user in cache.
+3: User changes their name in DB.
+4: Cache still contains the old name.
+5: app returns stale data.
+
+the question is?? how does the cache know that the DB value has changed.?
+
+common strategies:
+* TTL: allow data to exist for a bounded time.
+* Explicit invalidation: delete the cache key when the DB changes.
+* Write-through: update the cache when writing to DB.
+* Write-behind: update cache first and persist change asynchronously, with additional durability risks.
+* Versioning: include a data version in the cache key or entry and reject stale versions.
+
+there is no universal solution. the correct depends on how stale the data 
+is allowed to become and what consistency guarantees the app requires.
+
+Production insigts: a Cache is another copy of your data. Evry additional copy creates a synchronization problem.
+
