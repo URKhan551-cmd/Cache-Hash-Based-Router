@@ -1,0 +1,42 @@
+Phase 5: CONSISTENT HASHING:
+when we remove or add servers or change its places while minimizing how 
+many keys need to move when membership changes.
+
+5.1: Ring Concept:
+imagine a circular hash space.
+both servers and keys are hashed into position on same ring.
+each key belongs to first server encountered while moving clockwise from that key position.
+conceptual Consistent-hashing ring: keys are assigned to the next server cclockwise on hash ring.
+Algorithm::
+1: hash each server identifier to place it on the ring.
+2: hash key to place it on the ring.
+3: move clockwise from the key position.
+4: select the first server.
+5: if a server is removed, keys assigned to that server move to the next available server.
+6: if a server is added, only a subset of keys needs assignment.
+
+___________________________
+5.2: why is this better than modulo ??
+modulo-based-routing, change the server count can change destination of large fraction of keys.
+with Consistent hashing, adding one server usually affects only the keys in the ring interval assigned to that server.
+
+this reduce Migration, network traffic, and cache disuption.
+
+____________
+5.3: Virtual Nodes:
+there is anothr problem.
+if i put each physical server at only one position on ring. distribution maybe uneven.
+one server may receive a disproportionality large key range.
+
+Virtual nodes solve by placing multiple positions for each physical server.
+physical server A: A-1 - A-2  - A-3 - A-4
+physical server B: B-1 - B-2  - B-3 - B-4
+physical server C: C-1 - C-2  - C-3 - C-4
+
+EACH Virtual node gets own hash position.
+A physical server owns multiple smaller intervals across ring. improving distribution.
+virtual nodes also allow weighting: a more powerful server can more virtual node.
+
+Consistent Hashing reduce key movement when membership change.
+it does not provide replication, fault tolerance or strong consistency. those require aditional mechanisms.
+
