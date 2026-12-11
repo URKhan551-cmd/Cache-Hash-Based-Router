@@ -1,0 +1,109 @@
+PH 4: HASH-BASED ROUTING AND SHARDING.
+
+* Move from one Process to multiple servers.
+* Single HashMap stores entries inside one process.
+but when my app grows to millions of records and one server cant handle storage or traffic. ???
+
+we can distribute keys on multiple machhines. this is called SHARDING.
+_________________________________
+4.1:: SHARDING
+suppose we have three storage servers.
+
+APP : receive a req for a key
+HashBased Router: calculate destination from the key.
+
+Server  0   (Shard 0)
+Server 1    (Shard 1)
+Server 2    (Shard 2)
+Each key assigned to one server.
+server = hash(key) mod % N 
+
+hash(key)  = produce an integer.
+N  = number of servers.
+remainder determine server index to put key.
+_________________________________
+4.2: example 
+Number of servers = 3
+hash("user:101") = 103
+hash("user:102") = 207
+hash("user:103") = 412
+
+then 
+103 % 3 = 1  server1
+207 % 3 = 0  server0
+412 % 3 = 1  server1
+
+Deterministic-Routing-Decision: same key same server count produce same destination
+_________________________________
+4.3::  js implementation: 
+function hashKey(key){
+    let hash = 0;
+
+    for(let i=0; i<key.length; i++){
+        hash = (Math.imul(hash, 31) + key.charCodeAt(i)) >>> 0;
+    }
+
+    return hash;
+}
+
+function getShard(key, serverCount){
+    if(!Number.isInteger(serverCount) || serverCount <= 0){
+        throw new Error("serverCount must be a positive integer");
+    }
+    return hashKey(key) % serverCount;
+}
+console.log(getShard("user:101", 3));
+
+_________________________________
+4.4: Go implementation:
+
+package main
+
+import "fmt"
+
+func hashKey(key string) uint32 {
+    var hash uint32
+
+    for i:=0; i<len(key); i++ {
+        hash = hash*31 + uint32(key[i])
+    }
+
+    return hash 
+}
+
+func getShard(key string, serverCount uint32 ) (uint32, error) {
+    if serverCount == 0 {
+        return 0, fmt.Errorf("serverCount must be positive")
+    }
+
+    return hashKey(key) % serverCount, nil 
+}
+
+func main() {
+    shard, err := getShard("user:101", 3)
+
+    if err != nil {
+        panic(err)
+    }
+    fmt.Println(shard)
+}
+Go hashes utf-8 bytes of string.
+JS uses utf-16 code unit through charCodeAt.
+result of both agree for ASCII keys. but not necessarily for non-ASCII strings.
+___________________________
+
+4.5 : Serious Problem : Adding a Server
+initially N = 3
+server = hash(key) % 3
+
+later we add another Server: N = 4  
+server = hash(key) % 4  --- many keys now map to different server.
+HASH ----------- with 3 servers ---- with 4 servers
+103  -----------  1 -------------------3
+207  -----------  0 -------------------3
+412  -----------  1 -------------------0
+55  -----------  1 -------------------3
+the data may exist on original server, but routing now directs req elswhere.
+we need to migrate data, or my app temporarily fail to locate existing records.
+this is the limitation motivates CONSISTENT HASHING.
+
