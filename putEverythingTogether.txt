@@ -1,0 +1,130 @@
+onsider an application that manages user documents.
+
+A user uploads a document, and your application must store it, retrieve it, avoid duplicate storage, and distribute requests across storage servers.
+
+You might use several hash-based structures for different responsibilities.
+
+Document storage architecture
+
+HTTP API
+
+Upload / Download / Delete
+
+Document service
+
+Validation, authorization, metadata, orchestration
+
+1. Content hash
+
+SHA-256 identifies file content for integrity and deduplication.
+
+2. Metadata index
+
+Document ID → metadata or storage reference.
+
+3. Cache
+
+Frequently accessed metadata → cached result.
+
+4. Shard router
+
+Document ID → storage server.
+
+Storage layer
+
+Local filesystem, object storage, or distributed storage nodes
+
+Notice that each component uses a different technique:
+Requirement	Technique
+Locate metadata by ID	HashMap or database index
+Avoid repeated database access	Cache
+Expire stale cache entries	TTL
+Control cache memory	LRU or another eviction policy
+Resize large dictionary gradually	Incremental rehashing
+Distribute keys across servers	Hash-based routing
+Minimize movement when servers change	Consistent hashing
+Identify identical file content	Cryptographic digest
+
+
+The important engineering lesson is that the same underlying hashing concept can support very different system-level requirements.
+
+
+
+8. Engineering assignment — build a distributed document lookup prototype
+Let's turn the concepts into an actual project.
+
+Build the same prototype in JavaScript and Go.
+Requirements
+Part A — Content addressing
+- Accept document bytes.
+- Calculate SHA-256.
+- Use the digest as the content identifier.
+- Detect repeated content.
+Part B — Metadata cache
+- Store documentId → metadata.
+- Implement TTL.
+- Expire entries lazily.
+- Add a maximum capacity.
+Part C — Hash-based routing
+- Define a collection of storage nodes.
+- Route each document ID to a node.
+- Test the routing result before and after adding a node.
+Part D — Consistent hashing
+- Implement a hash ring.
+- Add physical servers.
+- Give each server multiple virtual nodes.
+- Remove a server.
+- Measure how many keys move.
+Suggested project structure
+distributed-document-store/
+│
+├── javascript/
+│   ├── src/
+│   │   ├── contentHash.js
+│   │   ├── ttlCache.js
+│   │   ├── hashRouter.js
+│   │   └── consistentHash.js
+│   └── test/
+│
+└── go/
+    ├── contenthash/
+    ├── cache/
+    ├── router/
+    ├── consistenthash/
+    └── main.go
+
+Experiments you should perform
+Experiment	What you should measure
+Hash 100,000 document IDs	Hashing throughput
+Cache repeated reads	Cache hit rate
+Add a fourth server using modulo	Percentage of keys reassigned
+Add a fourth server using consistent hashing	Percentage of keys reassigned
+Increase virtual nodes	Distribution variance
+Upload identical content repeatedly	Storage savings
+
+
+For the routing experiment, generate 100,000 deterministic keys and calculate:
+
+MovementRatio = Number of keys assigned to a different server / Total number of keys
+Compare the result before and after adding a server.
+
+Don't assume consistent hashing always produces perfect distribution. Measure it.
+
+
+
+9. Phase 7 engineering checkpoint
+Answer these questions in your own words. The objective is to verify that you understand the system-level reasoning, not just definitions.
+
+Knowledge check (/ answered)
+What comes after Phase 7?
+You have now connected HashMaps to databases, caches, Redis, distributed routing, and storage systems.
+
+The next step should be to take these concepts out of isolated examples and build a production-oriented HashMap and cache subsystem, including:
+- JavaScript and Go implementations.
+- Unit tests and property-based tests.
+- Collision and resize stress tests.
+- TTL and LRU eviction.
+- Incremental rehashing.
+- Concurrent access in Go.
+- Benchmarks against native Map and Go's built-in map.
+- Memory and CPU profiling.
