@@ -1,0 +1,83 @@
+REDIS dictionaries and incremental rehashing..
+_____________________________________________
+
+Redis uses hash-table-based dictionaries for many internal purpose.: including key-value pairs.
+
+** How can a large hash table resize without forcing one huge migration operation at an inconvenient moment??
+
+3.1: The ordinary resize problem.
+imagine a hash-table:
+1000000 entries.
+1000000 buckets.
+A load factor of 1.
+now if it needs to grow to 2000000 buckets.
+
+with ordinary synchronous resizing.
+strat resize -> allocate larger bucket array -> visit all existing entries ->
+calculate their new bucket positions -> move all entries -> finish resizing -> Resume normal work.
+
+the migration is O(n).
+this does not mean lookup is O(n) but resize operation itself may create noticeable latency spike.
+
+For a latency-sensitive server, a long operation on the event-loop thread is particularly undesirable.
+_________________________________
+
+3.2: INCREMENTAL REHASHING :
+instead of movving everything in one operation, divide the migration into smaller steps.
+conceptually -> Redis dictionaries can maintain two hash tables during rehashing.
+ht[0]: old table
+ht[1]: new table 
+and rehash cursor, commonly represent as rehashidx.
+
+before rehashing old-table-ht() --  during rehashing old-table 
+diagram :::
+
+3.3: What happens during migration ??
+1: Create a larger destination table.
+2: Set rehash cursor to the first old bucket.
+3: select an old bucket.
+4: move its entries to the new bucket position.
+5: clear the old bucket.
+6: Advance the cursor.
+7: Repeat until migration is complete.
+8: Release the old table.
+
+* the important detail is entries are removed, not merely copied.
+if i left the copy behind without removug old one, i might risk the duplication of an entries represent the same logical key during migration.
+
+_________________________________
+3.4::How do lookups work while two tables exist ?
+during rehashing the lookup operation muat account for both tables.
+
+Get key -> calculate hash -> search old table -> not found -> search new table -> return result.
+
+insertion during rehashing must place new entries in the destination table.migration continue towards one Consistent destination.
+
+Deletion must acount for entries that may stiill reside in either table.
+thats why incremental hashing is more complicated then simply maintain two array.
+
+_________________________________
+3.5:: A simplified JAVASCRiPT simulation.
+migration idea ; not a complete REDIS dictionary. it use bucket arr and linnked list nodes,
+
+simpleJSImplement.js file holds code.
+
+- Every rehashStep() migrates a fixed number of buckets, not a fixed amount of time.
+- Entries are re-created in the destination table instead of physically relinking existing nodes.
+- It implements only a subset of a complete map API.
+- It does not implement production-grade error handling, iteration semantics, or concurrency.
+Engineering observation: incremental rehashing reduces the amount of migration work done by one operation, but it does not make migration free. It spreads the cost over time.
+
+also Redis has more details of rehashing policy, safe itteration, operation Advance migration. exact behaviour depends Redis version and dictionaries implementation.
+
+_________________________________
+3.6:: Why it matters for me Redis project.
+Redis server, my dictionary is a seperate subsystem from TCP protocol.
+
+TCP connnection -> RESP parser -> Command dispatcher -> HashTable -> Stored values.
+
+My RESP should not knwo about where dictionary uses.
+SEPERATE CHAINIG + Open Addressing + Incremental Rehashing  + A fixed-capacity table.
+
+SYSTEM DESIGN PRINCIPLE: encapsulation Data-structure implementation details behind a stable interface.
+
