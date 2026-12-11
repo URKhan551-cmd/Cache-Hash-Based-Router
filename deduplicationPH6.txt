@@ -1,0 +1,93 @@
+phase 6: DEDUPLICATION CONTENT_ADDRESSABLE STORAGE..
+hasing in storage system.
+
+imagine uploading the same document multiple times.
+upload A -> store 10MB
+upload B -> store another 10MB
+upload C -> store another 10MB
+
+my store = 30 MB even though content is similar/ identical.
+my dedup system can calculate content hash.
+Document Bytes -> Cryptographic hash -> content-identifier. -> check wether content already exitss.
+
+if content is same = produce same SHA-256 digest, asume the same  byte sequence.
+the system then refrence the already stored object instead of storing in DB.
+___________________________
+6.1: Content-addressable storage:
+in ordinary  storage i may identify data bby name.
+documents/user-101/report.pdf
+
+in-content-addressable storage, the content itself determines the identifier.
+objects/a1b2c3...
+the storage path is derived from content-digest.
+*identical content can share storage.
+*content can be verified against its digest.
+*objects can be immutabale.
+*a refrence can identify a specific version of content.
+___________________________
+6.2: Javascript example using SHA-256
+node.js provide Cryptographic hashing by crypto.
+
+const {createHash} = require("node:crypto");
+
+function contentId(buffer){
+    return createHash("sha256").update(buffer).digest("hex");
+}
+
+const first = Buffer.from("hello world");
+const second = Buffer.from("hello world");
+const third = Buffer.from("hello node");
+
+console.log(contentId(first) === contentId(second)); // true
+console.log(contentId(first) === contentId(third)); // false
+
+___________________________
+6.3: GO implementation:
+
+package main
+import (
+    "fmt"
+    "crypto/sha256"
+)
+
+func contentID(data []byte) [32]byte {
+    return sha256.Sum256(data)
+}
+
+func main(){
+    first := []byte("hello world")
+    second := []byte("hello world")
+    third := []byte("hello node")
+
+    fmt.Println(contentID(first) == contentID(second)) // true
+    fmt.Println(contentID(first) == contentID(third)) // false
+
+}
+
+___________________________
+6.4: HashTable hash vs  Cryptographic hash:
+property	        Hash-table hash	               Cryptographic hash
+Primary goal	    Distribute keys efficiently	   Produce a secure content digest
+Speed	            Usually very fast	           Usually more computationally expensive
+Output	            Often a machine-sized integer   Fixed-size digest
+Collision handling	Must compare original keys	    Designed to make collisions computationally infeasible
+Example	            Polynomial or keyed table hash	SHA-256
+
+A Hash-table hash is not replacement for SHA-256 in content-addressable storage.
+likewise: SHA-256 is generally not default choice for an ordinary-in-memory hash table.
+where speed and table-specific collisions ressistance matter.
+
+___________________________
+6.5: IMPORTANT Security Detail::
+A Cryptographic digest is extremely useful.
+but a system should not blindly assume that matching digest proves two object iddentical in every possibel threat model.
+
+for hihgly sensitive stoarge, we have to verify actual bytes when a digest collision or malicious input is concern.
+
+content deduplication can leak info if an attacker can test whether another user's content already exists. 
+multi-tenant storage sys must consider this side channel.
+
+CONNECTION TO MY FILE SYSTEM PROJECT:: 
+we create and use already createHash() and streams.
+which gives us foundation for streaming content digest without loading an entire file into memory.
+we use digest as a content identifier, keeop metadata, ownership, authorization, physical storage path seperate.
